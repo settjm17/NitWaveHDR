@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="theme-color" content="#000000" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>NitWaveHDR — Free sRGB to Wide-Gamut HDR Image Converter</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
@@ -96,29 +97,29 @@
     <!-- Top Toolbar -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
+        <div class="brand-mark" aria-hidden="true" title="NitWaveHDR">
           <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
             <defs>
               <linearGradient id="nwWave" x1="4" y1="20" x2="28" y2="8" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#38e4ff"/>
-                <stop offset="48%" stop-color="#ffd06a"/>
-                <stop offset="100%" stop-color="#ff6a2b"/>
+                <stop offset="0%" stop-color="#0a84ff"/>
+                <stop offset="48%" stop-color="#ff375f"/>
+                <stop offset="100%" stop-color="#ff9f0a"/>
               </linearGradient>
               <linearGradient id="nwFill" x1="16" y1="8" x2="16" y2="23" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#ff9b38" stop-opacity="0.4"/>
-                <stop offset="100%" stop-color="#38e4ff" stop-opacity="0.02"/>
+                <stop offset="0%" stop-color="#ff375f" stop-opacity="0.4"/>
+                <stop offset="100%" stop-color="#0a84ff" stop-opacity="0.02"/>
               </linearGradient>
               <radialGradient id="nwPeak" cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stop-color="#ffffff"/>
-                <stop offset="55%" stop-color="#ffd87a"/>
-                <stop offset="100%" stop-color="#ff6a2b" stop-opacity="0"/>
+                <stop offset="55%" stop-color="#ffd60a"/>
+                <stop offset="100%" stop-color="#ff9f0a" stop-opacity="0"/>
               </radialGradient>
             </defs>
             <line x1="3" y1="21.5" x2="29" y2="21.5" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="2.5 2.5"/>
-            <path d="M3 24 C8 24 10.5 20 14.2 15.2 C17.4 11 19.8 8.2 22.3 8.2 C24.8 8.2 26.8 14 29 18 L29 24 Z" fill="url(#nwFill)"/>
-            <path d="M3 24 C8 24 10.5 20 14.2 15.2 C17.4 11 19.8 8.2 22.3 8.2 C24.8 8.2 26.8 14 29 18" stroke="url(#nwWave)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="22.3" cy="8.2" r="5" fill="url(#nwPeak)"/>
-            <circle cx="22.3" cy="8.2" r="2.2" fill="#ffffff"/>
+            <path class="nw-wave-fill" d="M3 24 C8 24 10.5 20 14.2 15.2 C17.4 11 19.8 8.2 22.3 8.2 C24.8 8.2 26.8 14 29 18 L29 24 Z" fill="url(#nwFill)"/>
+            <path class="nw-wave-stroke" pathLength="1" d="M3 24 C8 24 10.5 20 14.2 15.2 C17.4 11 19.8 8.2 22.3 8.2 C24.8 8.2 26.8 14 29 18" stroke="url(#nwWave)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle class="nw-peak-halo" cx="22.3" cy="8.2" r="5" fill="url(#nwPeak)"/>
+            <circle class="nw-peak-core" cx="22.3" cy="8.2" r="2.2" fill="#ffffff"/>
           </svg>
         </div>
         <span class="brand-name">NitWave<span class="brand-accent">HDR</span></span>
@@ -351,6 +352,8 @@
           <div class="ad-slot-body"></div>
         </div>
 
+        <label class="glass-tune">Clear <input type="range" id="glassTune" min="12" max="90" value="42" aria-label="Glass tint, clear to tinted" /> Tinted</label>
+
         <div class="sidebar-footer">
           Hold <kbd>Space</kbd> to peek original · Drag &amp; drop any sRGB photo · Processed 100% client-side
         </div>
@@ -380,6 +383,10 @@
           <span>No Account Required</span>
           <span>Full-Resolution Export</span>
           <span>ITU-R BT.2408 / BT.2100</span>
+        </div>
+        <div class="hdr-check">
+          <span>SDR white</span><span class="hdr-chip">HDR white</span>
+          <p>If the right pill looks brighter, your screen is showing HDR.</p>
         </div>
       </section>
 
@@ -641,5 +648,239 @@
   <div class="toast" id="toast" hidden></div>
 
   <script type="module" src="js/main.js"></script>
+
+  <!-- Playful, zero-interference motion & micro-interaction layer -->
+  <script>
+    (() => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+      const COLORS = ['#64d2ff', '#ffffff', '#ff9f0a', '#ff375f', '#5e5ce6', '#bf5af2'];
+      const fxLayer = document.createElement('div');
+      fxLayer.className = 'fx-layer';
+      fxLayer.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(fxLayer);
+
+      function clearFxNodes() {
+        while (fxLayer.firstChild) fxLayer.removeChild(fxLayer.firstChild);
+        const badge = document.querySelector('.fx-easter-badge');
+        if (badge) badge.remove();
+      }
+
+      if (reducedMotion.addEventListener) {
+        reducedMotion.addEventListener('change', (ev) => {
+          if (ev.matches) {
+            clearFxNodes();
+            const appEl = document.querySelector('.app');
+            if (appEl) appEl.classList.remove('is-overdrive');
+            document.querySelectorAll('.fx-reveal').forEach((el) => el.classList.add('is-revealed'));
+          }
+        });
+      }
+
+      function spawnBurst(x, y, count = 8, radius = 42, palette = COLORS) {
+        if (reducedMotion.matches) return;
+
+        const ring = document.createElement('span');
+        ring.className = 'fx-ring';
+        ring.style.left = `${x}px`;
+        ring.style.top = `${y}px`;
+        ring.style.setProperty('--fx-color', palette[0]);
+        fxLayer.appendChild(ring);
+        ring.addEventListener('animationend', () => ring.remove(), { once: true });
+
+        
+      }
+
+      function getEventOrigin(e, target) {
+        if (e.detail > 0 && (e.clientX || e.clientY)) {
+          return { x: e.clientX, y: e.clientY };
+        }
+        const rect = target.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      }
+
+      function flashCanvasFrame() {
+        if (reducedMotion.matches) return;
+        const wrap = document.getElementById('canvasWrap');
+        if (!wrap) return;
+        wrap.classList.remove('is-flashing');
+        void wrap.offsetWidth;
+        wrap.classList.add('is-flashing');
+      }
+
+      // Click bursts & tactile feedback
+      document.addEventListener('click', (e) => {
+        if (reducedMotion.matches) return;
+        const target = e.target.closest('.btn, .preset-btn, .format-card, .plat-btn, .size-chip, .seg-btn, .hud-btn');
+        if (!target || target.disabled) return;
+        const { x, y } = getEventOrigin(e, target);
+
+        if (target.id === 'btnDoExport') {
+          spawnBurst(x, y, 16, 76, ['#ffffff', '#ff9f0a', '#64d2ff', '#ff375f', '#bf5af2']);
+        } else if (target.id === 'btnExport' || target.classList.contains('preset-btn')) {
+          spawnBurst(x, y, 11, 52, ['#64d2ff', '#ffffff', '#ff9f0a', '#5e5ce6']);
+          if (target.classList.contains('preset-btn')) flashCanvasFrame();
+        } else if (target.id === 'btnOpen') {
+          spawnBurst(x, y, 9, 44, ['#64d2ff', '#b8f9ff', '#ffffff']);
+        } else if (target.id === 'btnReset') {
+          target.classList.remove('is-spinning');
+          void target.offsetWidth;
+          target.classList.add('is-spinning');
+          spawnBurst(x, y, 7, 36, ['#5e5ce6', '#64d2ff', '#ffffff']);
+        } else if (target.matches('.view-bar .seg-btn')) {
+          spawnBurst(x, y, 6, 32, ['#64d2ff', '#ffffff', '#ff9f0a']);
+          flashCanvasFrame();
+        } else {
+          spawnBurst(x, y, 5, 28, ['#64d2ff', '#ffffff', '#ff9f0a']);
+        }
+      });
+
+      // Brand logo wave pulse + 5-click "NitWave Overdrive" easter egg
+      const brandMark = document.querySelector('.brand-mark');
+      const appShell = document.querySelector('.app');
+      let logoClicks = [];
+      let overdriveTimer = null;
+
+      if (brandMark) {
+        brandMark.addEventListener('click', (e) => {
+          if (reducedMotion.matches) return;
+          const { x, y } = getEventOrigin(e, brandMark);
+          brandMark.classList.remove('is-waving');
+          void brandMark.offsetWidth;
+          brandMark.classList.add('is-waving');
+          spawnBurst(x, y, 10, 46, ['#64d2ff', '#ff375f', '#ff9f0a', '#ffffff']);
+
+          const now = Date.now();
+          logoClicks = logoClicks.filter((t) => now - t < 1800);
+          logoClicks.push(now);
+
+          if (logoClicks.length >= 5 && appShell) {
+            logoClicks = [];
+            appShell.classList.add('is-overdrive');
+            spawnBurst(window.innerWidth * 0.25, 36, 18, 120);
+            spawnBurst(window.innerWidth * 0.5, 36, 22, 140);
+            spawnBurst(window.innerWidth * 0.75, 36, 18, 120);
+
+            const existing = document.querySelector('.fx-easter-badge');
+            if (existing) existing.remove();
+            const badge = document.createElement('div');
+            badge.className = 'fx-easter-badge';
+            badge.textContent = '✨ NitWave Overdrive!';
+            document.body.appendChild(badge);
+            badge.addEventListener('animationend', () => badge.remove(), { once: true });
+
+            clearTimeout(overdriveTimer);
+            overdriveTimer = setTimeout(() => appShell.classList.remove('is-overdrive'), 3200);
+          }
+        });
+      }
+
+      // Drop celebration burst
+      window.addEventListener('drop', (e) => {
+        if (reducedMotion.matches) return;
+        if (e.clientX || e.clientY) {
+          spawnBurst(e.clientX, e.clientY, 18, 92);
+        }
+        flashCanvasFrame();
+      });
+
+      // Range slider scrubbing feedback (pure CSS class toggle, zero value mutation)
+      const scrubTimers = new WeakMap();
+      function pulseScrub(input) {
+        const container = input.closest('.slider-item, .hud-proof, .crop-zoom');
+        if (!container) return;
+        container.classList.add('is-scrubbing');
+        clearTimeout(scrubTimers.get(container));
+        scrubTimers.set(container, setTimeout(() => {
+          container.classList.remove('is-scrubbing');
+        }, 200));
+      }
+
+      document.addEventListener('input', (e) => {
+        if (reducedMotion.matches) return;
+        if (e.target && e.target.matches('input[type="range"]')) {
+          pulseScrub(e.target);
+        }
+      });
+
+      // Telemetry readout bounce when values update (throttled per node)
+      const statCooldown = new WeakMap();
+      function popNode(node, cls = 'is-popping', cooldownMs = 140) {
+        if (reducedMotion.matches) return;
+        const now = performance.now();
+        if (now - (statCooldown.get(node) || 0) < cooldownMs) return;
+        statCooldown.set(node, now);
+        node.classList.remove(cls);
+        void node.offsetWidth;
+        node.classList.add(cls);
+      }
+
+      const statObserver = new MutationObserver((mutations) => {
+        const seen = new Set();
+        for (const m of mutations) {
+          const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+          if (!el || seen.has(el)) continue;
+          seen.add(el);
+          if (el.id === 'fileMeta') {
+            popNode(el, 'is-bumped', 250);
+          } else {
+            popNode(el, 'is-popping', 140);
+          }
+        }
+      });
+
+      [].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          statObserver.observe(el, { childList: true, characterData: true, subtree: true });
+        }
+      });
+
+      // Progressive scroll-triggered staggered reveals for below-the-fold sections
+      if ('IntersectionObserver' in window && !reducedMotion.matches) {
+        const revealTargets = document.querySelectorAll(
+          '.editorial-hero, .editorial-section > h2, .info-card, .table-wrap, .faq-item'
+        );
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-revealed');
+            io.unobserve(entry.target);
+          });
+        }, { threshold: 0.12, rootMargin: '0px 0px -24px 0px' });
+
+        revealTargets.forEach((el, idx) => {
+          const rect = el.getBoundingClientRect();
+          if (rect.top > window.innerHeight * 0.94) {
+            el.classList.add('fx-reveal');
+            el.style.setProperty('--reveal-delay', `${Math.min((idx % 4) * 70, 220)}ms`);
+            io.observe(el);
+          }
+        });
+      }
+    })();
+  </script>
+  <!-- Liquid Glass: sliding selection, touch light, clarity slider -->
+  <script>
+    (() => {
+      document.querySelectorAll('.segmented').forEach((s) => {
+        const move = () => {
+          const a = s.querySelector('.active');
+          if (!a || !a.offsetWidth) return;
+          for (const [k, v] of [['--x', a.offsetLeft], ['--y', a.offsetTop], ['--w', a.offsetWidth], ['--h', a.offsetHeight]]) s.style.setProperty(k, `${v}px`);
+          s.dataset.thumb = '';
+        };
+        new MutationObserver(move).observe(s, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        new ResizeObserver(move).observe(s);
+      });
+      
+      const t = document.getElementById('glassTune');
+      const set = () => document.documentElement.style.setProperty('--tint', t.value / 100);
+      try { t.value = localStorage.getItem('nw-glass') ?? t.value; } catch {}
+      set();
+      t.addEventListener('input', () => { set(); try { localStorage.setItem('nw-glass', t.value); } catch {} });
+    })();
+  </script>
 </body>
 </html>
