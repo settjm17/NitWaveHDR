@@ -73,7 +73,7 @@
             "name": "How can I preview HDR highlights on a standard SDR monitor?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Use the Proof EV slider to lower exposure and inspect lifted highlight detail, switch to Nits Map for a calibrated false-color luminance view, or use Gamut Map to highlight pixels expanded beyond sRGB into Display P3 and Rec.2020."
+              "text": "Switch to Nits Map for a calibrated false-color luminance view, or use Gamut Map to highlight pixels expanded beyond sRGB into Display P3 and Rec.2020."
             }
           },
           {
@@ -241,12 +241,6 @@
               <button class="seg-btn active" data-compare="split" title="Toggle split wipe (S)">Split</button>
               <button class="seg-btn" data-compare="side">Side</button>
             </div>
-          </div>
-
-          <div class="hud-group hud-proof" id="proofGroup" title="Lower exposure to inspect preserved HDR highlight detail on SDR displays">
-            <label for="proofEV">Proof EV</label>
-            <input type="range" id="proofEV" min="-3.0" max="0.5" step="0.1" value="0" />
-            <span class="mono-val" id="proofEVVal">0.0</span>
           </div>
 
           <div class="hud-group hud-zoom">
@@ -471,7 +465,7 @@
           </details>
           <details class="faq-item">
             <summary>How can I verify HDR results on a standard SDR monitor?</summary>
-            <p>Use the <strong>Proof EV</strong> slider to stop down exposure and check preserved highlight detail, toggle <strong>Nits Map</strong> to inspect absolute luminance in cd/m², or switch to <strong>Gamut Map</strong> to highlight every pixel expanded outside sRGB into Display P3 (cyan) and Rec.2020 (magenta).</p>
+            <p>Toggle <strong>Nits Map</strong> to inspect absolute luminance in cd/m², or switch to <strong>Gamut Map</strong> to highlight every pixel expanded outside sRGB into Display P3 (cyan) and Rec.2020 (magenta).</p>
           </details>
           <details class="faq-item">
             <summary>Will Ultra HDR JPEGs still look good on older SDR screens?</summary>
@@ -788,7 +782,7 @@
       // Range slider scrubbing feedback (pure CSS class toggle, zero value mutation)
       const scrubTimers = new WeakMap();
       function pulseScrub(input) {
-        const container = input.closest('.slider-item, .hud-proof, .crop-zoom');
+        const container = input.closest('.slider-item, .crop-zoom');
         if (!container) return;
         container.classList.add('is-scrubbing');
         clearTimeout(scrubTimers.get(container));

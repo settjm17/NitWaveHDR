@@ -55,7 +55,6 @@ const state = {
   viewMode: 'hdr',          // 'hdr' | 'sdr' | 'heatmap' | 'gamut' | 'gainmap'
   compareMode: 'split',     // 'single' | 'split' | 'side'
   splitPos: 0.5,
-  proofEV: 0.0,
   zoom: 1.0,
   panX: 0,
   panY: 0,
@@ -106,9 +105,6 @@ const els = {
   gamutLegend: $('gamutLegend'),
   processingPill: $('processingPill'),
   dropOverlay: $('dropOverlay'),
-  proofGroup: $('proofGroup'),
-  proofEV: $('proofEV'),
-  proofEVVal: $('proofEVVal'),
   btnZoomOut: $('btnZoomOut'),
   btnZoomIn: $('btnZoomIn'),
   btnZoomFit: $('btnZoomFit'),
@@ -189,7 +185,7 @@ function renderCapabilityBadge() {
   }
   els.displayCapBadge.title = c.hdrDisplay
     ? `High dynamic range display detected (${c.label}).`
-    : `Standard dynamic range display detected (${c.label}). Use Proof EV, Nits Map, and Gamut Map to inspect HDR headroom before export.`;
+    : `Standard dynamic range display detected (${c.label}). Use Nits Map and Gamut Map to inspect HDR headroom before export.`;
 }
 
 function buildSamplesMenu() {
@@ -375,7 +371,7 @@ function queueLivePreview() {
   liveImg.remove();
   delete els.stage.dataset.live;
   els.canvasPrimary.style.display = els.canvasSideHDR.style.display = '';
-  if (!state.previewResult || state.viewMode !== 'hdr' || state.peekSDR || state.proofEV !== 0) return;
+  if (!state.previewResult || state.viewMode !== 'hdr' || state.peekSDR) return;
   liveTimer = setTimeout(async () => {
     const png = state.exportFormat === 'png16';
     try {
@@ -410,17 +406,16 @@ function renderViewport() {
   els.splitRightLabel.textContent = viewNames[activeView] || 'HDR';
   els.sideRightLabel.textContent = viewNames[activeView] || 'Enhanced HDR';
 
-  // Legends & Proof EV visibility
+  // Legends
   els.heatmapLegend.hidden = activeView !== 'heatmap';
   els.gamutLegend.hidden = activeView !== 'gamut';
-  els.proofGroup.style.opacity = activeView === 'hdr' ? '1' : '0.4';
 
   const isSide = state.compareMode === 'side' && !state.peekSDR;
   els.canvasWrap.hidden = isSide;
   els.sideBySide.hidden = !isSide;
   els.canvasWrap.classList.toggle('mode-single', state.compareMode === 'single' || state.peekSDR);
 
-  const renderOpts = { proofEV: state.proofEV, useP3: state.caps.canvasP3 };
+  const renderOpts = { useP3: state.caps.canvasP3 };
 
   if (isSide) {
     renderViewToCanvas(els.canvasSideSDR, result, 'sdr', renderOpts);
@@ -502,9 +497,6 @@ function bindEvents() {
   // Reset
   els.btnReset.addEventListener('click', () => {
     state.params = { ...DEFAULT_PARAMS };
-    state.proofEV = 0;
-    els.proofEV.value = 0;
-    els.proofEVVal.textContent = '0.0';
     syncControlsFromParams();
     scheduleProcess();
     showToast('Settings reset to Natural Photo preset.');
@@ -537,13 +529,6 @@ function bindEvents() {
       syncControlsFromParams();
       scheduleProcess();
     });
-  });
-
-  // Proof EV slider
-  els.proofEV.addEventListener('input', () => {
-    state.proofEV = parseFloat(els.proofEV.value);
-    els.proofEVVal.textContent = (state.proofEV > 0 ? '+' : '') + state.proofEV.toFixed(1);
-    renderViewport();
   });
 
   // Zoom controls
@@ -931,7 +916,7 @@ function renderSocialPreview() {
   const framed = composeSocialCanvas(state.sourceCanvas, pw, ph, isOriginal ? {} :
     { fit: state.socialFit, zoom: state.socialZoom, panX: state.socialPanX, panY: state.socialPanY, bgColor: state.socialBg });
   const result = processImageToHDR(framed.getContext('2d').getImageData(0, 0, pw, ph), state.params, { cieSampleLimit: 100 });
-  renderViewToCanvas(els.socialPreviewCanvas, result, 'hdr', { proofEV: 0, useP3: state.caps.canvasP3 });
+  renderViewToCanvas(els.socialPreviewCanvas, result, 'hdr', { useP3: state.caps.canvasP3 });
 
   // Position safe-zone guides accurately over the rendered canvas
   els.safeZoneAvatar.hidden = preset.kind !== 'avatar';

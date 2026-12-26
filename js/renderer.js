@@ -2,7 +2,7 @@
  * Canvas renderer & display capability detector for NitWaveHDR.
  * Supports:
  * - Real Display P3 wide-gamut canvas context when available
- * - View modes: HDR Preview (with optional simulated exposure proof),
+ * - View modes: HDR Preview,
  *   SDR Original, Nits False-Color Heatmap, Out-of-sRGB Gamut Map, Gain Map
  * - Pixel inspector telemetry
  */
@@ -86,7 +86,6 @@ function nitsToHeatmapRGB(nits) {
  */
 export function renderViewToCanvas(canvas, result, viewMode, options = {}) {
   const { width: w, height: h, hdrNits, sdrLinear, gamutZone, lumaNits, targetGamut, paperWhiteNits, peakNits } = result;
-  const proofEV = options.proofEV ?? 0;
   const useP3 = Boolean(options.useP3);
 
   canvas.width = w;
@@ -100,8 +99,7 @@ export function renderViewToCanvas(canvas, result, viewMode, options = {}) {
   const out = imgData.data;
   const count = w * h;
 
-  const evScale = Math.pow(2, proofEV);
-  const invPW = (1 / paperWhiteNits) * evScale;
+  const invPW = 1 / paperWhiteNits;
 
   if (viewMode === 'sdr') {
     for (let i = 0; i < count; i++) {
