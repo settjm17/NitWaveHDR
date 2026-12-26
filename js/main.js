@@ -48,7 +48,7 @@ const GAMUT_SLIDERS = [
 const state = {
   params: { ...DEFAULT_PARAMS },
   caps: detectDisplayCapabilities(),
-  sourceName: 'Alpine Sunset',
+  sourceName: 'Neon Alley',
   sourceCanvas: null,       // Full-resolution source image
   previewImageData: null,   // Downsampled working ImageData (max edge 1200px)
   previewResult: null,      // Latest HDR processing output for preview
@@ -173,7 +173,7 @@ function init() {
   bindEvents();
   initConsentBanner();
   initAdSlots();
-  loadSampleScene('sunset');
+  loadSampleScene('neon');
 }
 
 function renderCapabilityBadge() {
