@@ -356,6 +356,45 @@ function processAndRender() {
   els.processingPill.hidden = true;
 }
 
+function encodeImage(result, format) {
+  if (format === 'exr') return encodeOpenEXR(result);
+  if (format === 'radiance') return encodeRadianceHDR(result);
+  if (format !== 'png16') return encodeUltraHDRJpeg(result, { quality: state.jpegQuality });
+  const gamut = result.targetGamut === 'rec2020' || state.pngTransfer === 'hlg' ? 'rec2020' : 'p3';
+  return encodeHDRPNG(result, { transfer: state.pngTransfer, gamut });
+}
+
+// HDR view shows the real encoded file, so the browser tone-maps it exactly like the export.
+// The canvas gives instant feedback while adjusting; the file swaps in after a short pause.
+const liveImg = Object.assign(new Image(), { className: 'hdr-live', alt: 'HDR preview', draggable: false });
+let liveToken = 0;
+let liveTimer = null;
+function queueLivePreview() {
+  const token = ++liveToken;
+  clearTimeout(liveTimer);
+  liveImg.remove();
+  delete els.stage.dataset.live;
+  els.canvasPrimary.style.display = els.canvasSideHDR.style.display = '';
+  if (!state.previewResult || state.viewMode !== 'hdr' || state.peekSDR || state.proofEV !== 0) return;
+  liveTimer = setTimeout(async () => {
+    const png = state.exportFormat === 'png16';
+    try {
+      const blob = await encodeImage(state.previewResult, png ? 'png16' : 'ultrahdr');
+      if (token !== liveToken) return;
+      URL.revokeObjectURL(liveImg.src);
+      liveImg.src = URL.createObjectURL(blob);
+      await liveImg.decode();
+      if (token !== liveToken) return;
+      const canvas = state.compareMode === 'side' ? els.canvasSideHDR : els.canvasPrimary;
+      canvas.after(liveImg);
+      canvas.style.display = 'none';
+      els.stage.dataset.live = png ? 'Live file: HDR PNG' : 'Live file: Ultra HDR JPEG';
+    } catch (err) {
+      console.warn('HDR file preview unavailable, using canvas', err);
+    }
+  }, 280);
+}
+
 function renderViewport() {
   const result = state.previewResult;
   if (!result) return;
@@ -394,6 +433,7 @@ function renderViewport() {
     }
     fitCanvasWrapSize();
   }
+  queueLivePreview();
 }
 
 function fitCanvasWrapSize() {
@@ -631,6 +671,7 @@ function bindEvents() {
       renderViewport();
       return;
     }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === '1') setViewMode('hdr');
     else if (e.key === '2') setViewMode('sdr');
     else if (e.key === '3') setViewMode('heatmap');
@@ -879,10 +920,6 @@ function renderSocialPreview() {
   const { w, h, preset } = getExportDimensions();
   const isOriginal = preset.id === 'original';
 
-  // Render an HDR-toned source preview canvas (independent of current diagnostic view mode!)
-  const tempHdr = document.createElement('canvas');
-  renderViewToCanvas(tempHdr, state.previewResult, 'hdr', { proofEV: 0, useP3: state.caps.canvasP3 });
-
   // Fit preview canvas nicely inside 440×236 stage box preserving exact export aspect ratio
   const maxPW = Math.max(160, (els.socialPreviewStage.clientWidth || 440) - 20);
   const maxPH = Math.max(120, (els.socialPreviewStage.clientHeight || 240) - 18);
@@ -890,21 +927,11 @@ function renderSocialPreview() {
   const pw = Math.max(1, Math.round(w * scale));
   const ph = Math.max(1, Math.round(h * scale));
 
-  const composed = isOriginal
-    ? composeSocialCanvas(tempHdr, pw, ph, { fit: 'cover', zoom: 1, panX: 0, panY: 0 })
-    : composeSocialCanvas(tempHdr, pw, ph, {
-        fit: state.socialFit,
-        zoom: state.socialZoom,
-        panX: state.socialPanX,
-        panY: state.socialPanY,
-        bgColor: state.socialBg,
-      });
-
-  const target = els.socialPreviewCanvas;
-  target.width = pw;
-  target.height = ph;
-  const ctx = target.getContext('2d');
-  ctx.drawImage(composed, 0, 0);
+  // Same order as export: frame the source first, then run the HDR pipeline
+  const framed = composeSocialCanvas(state.sourceCanvas, pw, ph, isOriginal ? {} :
+    { fit: state.socialFit, zoom: state.socialZoom, panX: state.socialPanX, panY: state.socialPanY, bgColor: state.socialBg });
+  const result = processImageToHDR(framed.getContext('2d').getImageData(0, 0, pw, ph), state.params, { cieSampleLimit: 100 });
+  renderViewToCanvas(els.socialPreviewCanvas, result, 'hdr', { proofEV: 0, useP3: state.caps.canvasP3 });
 
   // Position safe-zone guides accurately over the rendered canvas
   els.safeZoneAvatar.hidden = preset.kind !== 'avatar';
@@ -933,6 +960,7 @@ function openExportModal() {
 
 function closeExportModal() {
   els.exportModal.hidden = true;
+  queueLivePreview();
 }
 
 function syncExportUI() {
@@ -1011,20 +1039,8 @@ async function runExport() {
     const slug = state.sourceName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'image';
     const socialTag = isOriginal ? '' : `-${preset.id}-${ow}x${oh}`;
 
-    if (state.exportFormat === 'ultrahdr') {
-      blob = await encodeUltraHDRJpeg(fullResult, { quality: state.jpegQuality });
-      ext = 'ultrahdr.jpg';
-    } else if (state.exportFormat === 'png16') {
-      const gamut = state.params.targetGamut === 'rec2020' ? 'rec2020' : (state.pngTransfer === 'hlg' ? 'rec2020' : 'p3');
-      blob = await encodeHDRPNG(fullResult, { transfer: state.pngTransfer, gamut });
-      ext = `hdr-${state.pngTransfer}.png`;
-    } else if (state.exportFormat === 'exr') {
-      blob = encodeOpenEXR(fullResult);
-      ext = 'exr';
-    } else {
-      blob = encodeRadianceHDR(fullResult);
-      ext = 'hdr';
-    }
+    blob = await encodeImage(fullResult, state.exportFormat);
+    ext = { ultrahdr: 'ultrahdr.jpg', png16: `hdr-${state.pngTransfer}.png`, exr: 'exr', radiance: 'hdr' }[state.exportFormat];
 
     const filename = `${slug}${socialTag}-${state.params.targetGamut}.${ext}`;
     const url = URL.createObjectURL(blob);

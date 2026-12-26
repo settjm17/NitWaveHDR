@@ -359,7 +359,7 @@ export function composeSocialCanvas(srcCanvas, targetW, targetH, opts = {}) {
     const coverScale = Math.max(targetW / sw, targetH / sh) * 1.12;
     const bw = sw * coverScale;
     const bh = sh * coverScale;
-    const blurPx = Math.max(18, Math.round(Math.min(targetW, targetH) * 0.045));
+    const blurPx = Math.max(1, Math.round(Math.min(targetW, targetH) * 0.045));
     ctx.save();
     ctx.fillStyle = '#090a0d';
     ctx.fillRect(0, 0, targetW, targetH);

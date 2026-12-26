@@ -1,0 +1,15 @@
+/* Console finish: machined keys, lit edges, live HDR layer */
+.hdr-live{display:block;max-width:100%;max-height:100%;object-fit:contain;pointer-events:none;dynamic-range-limit:no-limit}
+.compare-layer .hdr-live{width:100%;height:100%}
+.stage[data-live]::after{content:attr(data-live);position:absolute;right:10px;bottom:8px;font-size:11px;padding:3px 9px;border-radius:99px;background:#05070bd9;color:#ffe0a3;box-shadow:0 0 12px #ffac2e66;pointer-events:none}
+.btn,.preset-btn,.plat-btn,.size-chip{border-top-color:#ffffff38;box-shadow:inset 0 1px #ffffff26,inset 0 -3px 5px #0007,0 3px 0 #050608,0 7px 14px #0008;transition:transform .12s,box-shadow .12s,filter .2s}
+.btn:hover,.preset-btn:hover{filter:brightness(1.18)}
+.btn:active,.preset-btn:active,.plat-btn:active,.size-chip:active{transform:translateY(3px);box-shadow:inset 0 3px 8px #000b}
+.preset-btn.active{box-shadow:inset 0 0 0 1px #3ad7ff,inset 0 0 18px #3ad7ff40,0 0 16px #3ad7ff55}
+.ext{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.coffee{background:linear-gradient(#ffe36a,#ffb700);color:#171000}
+input[type=range]:active{filter:drop-shadow(0 0 6px #ffac2e)}
+.topbar{box-shadow:inset 0 1px #ffffff30,0 1px #3ad7ff55,0 12px 30px #000a}
+.ext-links{display:flex;gap:8px;margin-left:auto}
+@media(max-width:900px){.ext span{display:none}.btn{min-height:44px;min-width:44px;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.btn,.preset-btn{transition:none}}
