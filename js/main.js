@@ -160,7 +160,6 @@ const sliderValues = new Map();
 // ---------------------------------------------------------------------------
 
 function init() {
-  state.params = { ...DEFAULT_PARAMS };
   renderCapabilityBadge();
   buildSamplesMenu();
   buildPresetsGrid();
@@ -302,9 +301,6 @@ async function loadImageFile(file) {
 }
 
 function setSourceCanvas(canvas, name, formatLabel = '') {
-  // Every newly opened or loaded image starts in the same curated default state.
-  state.params = { ...DEFAULT_PARAMS };
-  syncControlsFromParams();
   state.sourceCanvas = canvas;
   state.sourceName = name;
 
@@ -503,7 +499,7 @@ function bindEvents() {
     state.params = { ...DEFAULT_PARAMS };
     syncControlsFromParams();
     scheduleProcess();
-    showToast('Settings reset to Vivid Rec.2020 preset.');
+    showToast('Settings reset to Natural Photo preset.');
   });
 
   // View mode tabs
@@ -904,16 +900,8 @@ function getExportDimensions() {
   };
 }
 
-let socialPreviewToken = 0;
-const socialPreviewImg = Object.assign(new Image(), {
-  className: 'export-preview-image',
-  alt: 'Export preview',
-  draggable: false,
-});
-
-async function renderSocialPreview() {
+function renderSocialPreview() {
   if (!state.previewResult) return;
-  const token = ++socialPreviewToken;
   const { w, h, preset } = getExportDimensions();
   const isOriginal = preset.id === 'original';
 
@@ -928,32 +916,7 @@ async function renderSocialPreview() {
   const framed = composeSocialCanvas(state.sourceCanvas, pw, ph, isOriginal ? {} :
     { fit: state.socialFit, zoom: state.socialZoom, panX: state.socialPanX, panY: state.socialPanY, bgColor: state.socialBg });
   const result = processImageToHDR(framed.getContext('2d').getImageData(0, 0, pw, ph), state.params, { cieSampleLimit: 100 });
-
-  // Show the exact file rendition for formats that browsers can decode.  EXR and
-  // Radiance have no browser preview codec, so their proof uses the same HDR result
-  // and the identical wide-gamut proofing renderer used by export telemetry.
-  els.socialPreviewCanvas.hidden = false;
-  socialPreviewImg.remove();
-  socialPreviewImg.style.display = 'none';
-  URL.revokeObjectURL(socialPreviewImg.src);
   renderViewToCanvas(els.socialPreviewCanvas, result, 'hdr', { useP3: state.caps.canvasP3 });
-
-  if (state.exportFormat === 'ultrahdr' || state.exportFormat === 'png16') {
-    try {
-      const format = state.exportFormat === 'png16' ? 'png16' : 'ultrahdr';
-      const blob = await encodeImage(result, format);
-      if (token !== socialPreviewToken) return;
-      URL.revokeObjectURL(socialPreviewImg.src);
-      socialPreviewImg.src = URL.createObjectURL(blob);
-      await socialPreviewImg.decode();
-      if (token !== socialPreviewToken) return;
-      els.socialPreviewCanvas.hidden = true;
-      socialPreviewImg.style.display = 'block';
-      els.socialPreviewStage.appendChild(socialPreviewImg);
-    } catch (err) {
-      console.warn('Encoded export preview unavailable, using canvas proof', err);
-    }
-  }
 
   // Position safe-zone guides accurately over the rendered canvas
   els.safeZoneAvatar.hidden = preset.kind !== 'avatar';
