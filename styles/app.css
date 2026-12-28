@@ -2170,6 +2170,14 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   display: block;
 }
 
+.social-preview-stage .export-preview-image {
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  border-radius: 3px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.8);
+  object-fit: contain;
+}
+
 .social-preview-stage.is-draggable canvas {
   cursor: grab;
 }
