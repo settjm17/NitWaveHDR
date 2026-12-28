@@ -13,3 +13,4 @@ input[type=range]:active{filter:drop-shadow(0 0 6px #ffac2e)}
 .ext-links{display:flex;gap:8px;margin-left:auto}
 @media(max-width:900px){.ext span{display:none}.btn{min-height:44px;min-width:44px;justify-content:center}}
 @media(prefers-reduced-motion:reduce){.btn,.preset-btn{transition:none}}
+.social-preview-stage .export-exact{position:absolute;pointer-events:none;dynamic-range-limit:no-limit}
