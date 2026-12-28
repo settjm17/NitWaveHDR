@@ -365,20 +365,20 @@ function evaluateITMO(luma, localRatio, params, peakRatio) {
 // ---------------------------------------------------------------------------
 
 export const DEFAULT_PARAMS = {
-  presetId: 'natural',
-  mode: 'adaptive',           // 'adaptive' | 'reinhard' | 'specular' | 'filmic'
-  targetGamut: 'p3',          // 'p3' | 'rec2020'
+  presetId: 'vivid',
+  mode: 'reinhard',           // 'adaptive' | 'reinhard' | 'specular' | 'filmic'
+  targetGamut: 'rec2020',     // 'p3' | 'rec2020'
   paperWhiteNits: 203,        // ITU-R BT.2408 reference white
-  peakNits: 1000,             // Target HDR peak luminance (cd/m²)
-  threshold: 0.46,            // Highlight expansion start (perceptual)
-  lift: 0.85,                 // Strength of HDR expansion [0..1.4]
-  knee: 0.55,                 // Softness / curve shoulder [0..1]
-  localPop: 0.35,             // Highlight micro-contrast / clarity [0..1]
-  shadowProtect: 0.20,        // Subtle shadow deepening/protection [0..1]
-  gamutExpansion: 0.55,       // Expansion from sRGB into wide gamut [0..1]
-  vibrance: 0.25,             // Selective saturation boost [0..1]
-  highlightDesat: 0.15,       // Natural roll-off toward white at extreme peaks [0..0.7]
-  skinProtect: 0.80,          // Protects skin tones from oversaturation [0..1]
+  peakNits: 2400,             // Target HDR peak luminance (cd/m²)
+  threshold: 0.35,            // Highlight expansion start (perceptual)
+  lift: 1.20,                 // Strength of HDR expansion [0..1.4]
+  knee: 0.60,                 // Softness / curve shoulder [0..1]
+  localPop: 0.45,             // Highlight micro-contrast / clarity [0..1]
+  shadowProtect: 0.18,        // Subtle shadow deepening/protection [0..1]
+  gamutExpansion: 0.95,       // Expansion from sRGB into wide gamut [0..1]
+  vibrance: 0.55,             // Selective saturation boost [0..1]
+  highlightDesat: 0.05,       // Natural roll-off toward white at extreme peaks [0..0.7]
+  skinProtect: 0.75,          // Protects skin tones from oversaturation [0..1]
 };
 
 /**
