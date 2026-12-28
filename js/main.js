@@ -305,6 +305,7 @@ async function loadImageFile(file) {
 
 function setSourceCanvas(canvas, name, formatLabel = '') {
   state.sourceCanvas = canvas;
+  sourceVersion++;
   state.sourceName = name;
 
   const w = canvas.width;
@@ -326,6 +327,7 @@ function setSourceCanvas(canvas, name, formatLabel = '') {
 
   resetZoom();
   processAndRender();
+  if (!els.exportModal.hidden) syncExportUI();
 }
 
 // ---------------------------------------------------------------------------
@@ -698,6 +700,7 @@ function bindEvents() {
   els.jpegQuality.addEventListener('input', () => {
     state.jpegQuality = parseFloat(els.jpegQuality.value);
     els.jpegQualityVal.textContent = `${Math.round(state.jpegQuality * 100)}%`;
+    renderSocialPreview();
   });
 
   els.optPngTransfer.querySelectorAll('.seg-btn').forEach((btn) => {
@@ -787,9 +790,16 @@ function bindEvents() {
     renderSocialPreview();
   });
 
-  els.socialPreviewCanvas.addEventListener('pointerup', () => {
+  const endCropDrag = () => {
+    if (!dragCrop) return;
     dragCrop = false;
     els.socialPreviewStage.classList.remove('is-dragging');
+    renderSocialPreview();
+  };
+  els.socialPreviewCanvas.addEventListener('pointerup', endCropDrag);
+  els.socialPreviewCanvas.addEventListener('pointercancel', endCropDrag);
+  window.addEventListener('resize', () => {
+    if (!els.exportModal.hidden) renderSocialPreview();
   });
 
   els.btnDoExport.addEventListener('click', runExport);
@@ -903,8 +913,95 @@ function getExportDimensions() {
   };
 }
 
+// The export dialog shows a quick canvas proof while you adjust, then the real output.
+// Download reuses that same file, so the preview and the export cannot drift apart.
+const exactImg = Object.assign(new Image(), { className: 'export-exact', alt: 'Export preview', draggable: false });
+let exactEl = null;
+let exactToken = 0;
+let exactTimer = null;
+let exportCache = null;
+let sourceVersion = 0;
+
+function frameForExport(w, h, preset) {
+  return composeSocialCanvas(state.sourceCanvas, w, h, preset.id === 'original' ? {} :
+    { fit: state.socialFit, zoom: state.socialZoom, panX: state.socialPanX, panY: state.socialPanY, bgColor: state.socialBg });
+}
+
+// The only place an export file is made (used by both the preview and Download)
+async function buildExportFile() {
+  const { w, h, preset } = getExportDimensions();
+  const format = state.exportFormat;
+  const image = frameForExport(w, h, preset).getContext('2d').getImageData(0, 0, w, h);
+  const result = processImageToHDR(image, state.params, { cieSampleLimit: 100 });
+  let proof = null; // browsers can't display .exr / .hdr, so draw those from the same data
+  if (format === 'exr' || format === 'radiance') {
+    proof = Object.assign(document.createElement('canvas'), { className: 'export-exact' });
+    renderViewToCanvas(proof, result, 'hdr', { useP3: format === 'exr' && state.caps.canvasP3 });
+  }
+  const blob = await encodeImage(result, format);
+  return { blob, proof, stats: result.stats };
+}
+
+function getExportFile() {
+  const { w, h, preset } = getExportDimensions();
+  const key = JSON.stringify([sourceVersion, w, h, preset.id, state.params, state.socialFit, state.socialZoom,
+    state.socialPanX, state.socialPanY, state.socialBg, state.exportFormat, state.jpegQuality, state.pngTransfer]);
+  if (exportCache?.key !== key) {
+    const file = buildExportFile();
+    exportCache = { key, file };
+    file.catch(() => { exportCache = null; });
+  }
+  return exportCache.file;
+}
+
+function clearExactPreview() {
+  exactToken++;
+  clearTimeout(exactTimer);
+  exactEl?.remove();
+  exactEl = null;
+}
+
+function queueExactPreview() {
+  const token = exactToken;
+  exactTimer = setTimeout(async () => {
+    try {
+      const { blob, proof, stats } = await getExportFile();
+      if (token !== exactToken) return;
+      if (!proof) {
+        URL.revokeObjectURL(exactImg.src);
+        exactImg.src = URL.createObjectURL(blob);
+        await exactImg.decode();
+        if (token !== exactToken) return;
+      }
+      exactEl = proof || exactImg;
+      exactEl.style.width = `${els.socialPreviewCanvas.offsetWidth}px`;
+      exactEl.style.height = `${els.socialPreviewCanvas.offsetHeight}px`;
+      els.socialPreviewCanvas.after(exactEl);
+      const size = `${(blob.size / (1024 * 1024)).toFixed(2)} MB`;
+      renderExportSummary(stats, proof ? `SDR proof (browsers can't show this format) · ${size}` : `actual file · ${size}`);
+    } catch (err) {
+      console.warn('Exact export preview unavailable', err);
+      if (token === exactToken) renderExportSummary(null, 'approximate only');
+    }
+  }, 350);
+}
+
+function renderExportSummary(stats, status = 'rendering…') {
+  const { w, h, preset } = getExportDimensions();
+  const rec2020 = state.params.targetGamut === 'rec2020' || (state.exportFormat === 'png16' && state.pngTransfer === 'hlg');
+  const gamut = state.exportFormat === 'radiance' ? 'Rec.709' : rec2020 ? 'Rec.2020' : 'Display P3';
+  els.exportSummary.innerHTML =
+    `<span>Preview: <b>${status}</b></span>` +
+    `<span>Output: <b>${w}×${h}</b> (${preset.ratio})</span>` +
+    `<span>Gamut: <b>${gamut}</b></span>` +
+    `<span>MaxCLL: <b>${stats ? Math.round(stats.maxCLL) : '…'} nit</b></span>` +
+    `<span>MaxFALL: <b>${stats ? Math.round(stats.maxFALL) : '…'} nit</b></span>` +
+    `<span>Headroom: <b>${stats ? '+' + stats.headroomEV.toFixed(1) : '…'} EV</b></span>`;
+}
+
 function renderSocialPreview() {
   if (!state.previewResult) return;
+  clearExactPreview();
   const { w, h, preset } = getExportDimensions();
   const isOriginal = preset.id === 'original';
 
@@ -915,11 +1012,10 @@ function renderSocialPreview() {
   const pw = Math.max(1, Math.round(w * scale));
   const ph = Math.max(1, Math.round(h * scale));
 
-  // Same order as export: frame the source first, then run the HDR pipeline
-  const framed = composeSocialCanvas(state.sourceCanvas, pw, ph, isOriginal ? {} :
-    { fit: state.socialFit, zoom: state.socialZoom, panX: state.socialPanX, panY: state.socialPanY, bgColor: state.socialBg });
+  // Quick proof, same order as export: frame the source first, then run the HDR pipeline
+  const framed = frameForExport(pw, ph, preset);
   const result = processImageToHDR(framed.getContext('2d').getImageData(0, 0, pw, ph), state.params, { cieSampleLimit: 100 });
-  renderViewToCanvas(els.socialPreviewCanvas, result, 'hdr', { useP3: state.caps.canvasP3 });
+  renderViewToCanvas(els.socialPreviewCanvas, result, 'hdr', { useP3: state.caps.canvasP3 && state.exportFormat !== 'radiance' });
 
   // Position safe-zone guides accurately over the rendered canvas
   els.safeZoneAvatar.hidden = preset.kind !== 'avatar';
@@ -936,6 +1032,10 @@ function renderSocialPreview() {
     els.safeZoneStory.style.width = `${pw}px`;
     els.safeZoneStory.style.height = `${ph}px`;
   }
+
+  renderExportSummary();
+  // Skip the full-size render mid-drag; releasing the pointer triggers it
+  if (!els.socialPreviewStage.classList.contains('is-dragging')) queueExactPreview();
 }
 
 function openExportModal() {
@@ -948,6 +1048,7 @@ function openExportModal() {
 
 function closeExportModal() {
   els.exportModal.hidden = true;
+  clearExactPreview();
   queueLivePreview();
 }
 
@@ -957,7 +1058,7 @@ function syncExportUI() {
   });
   buildSizeChips();
 
-  const { w: ow, h: oh, preset } = getExportDimensions();
+  const { preset } = getExportDimensions();
   const isOriginal = preset.id === 'original';
 
   els.framingBar.hidden = isOriginal;
@@ -980,16 +1081,6 @@ function syncExportUI() {
   };
   els.exportBtnLabel.textContent = labels[state.exportFormat];
 
-  const stats = state.previewResult?.stats;
-  const gamutName = state.params.targetGamut === 'rec2020' ? 'Rec.2020' : 'Display P3';
-
-  els.exportSummary.innerHTML =
-    `<span>Output: <b>${ow}×${oh}</b> (${preset.ratio})</span>` +
-    `<span>Gamut: <b>${gamutName}</b></span>` +
-    `<span>MaxCLL: <b>${stats ? Math.round(stats.maxCLL) : '—'} nit</b></span>` +
-    `<span>MaxFALL: <b>${stats ? Math.round(stats.maxFALL) : '—'} nit</b></span>` +
-    `<span>Headroom: <b>${stats ? '+' + stats.headroomEV.toFixed(1) : '—'} EV</b></span>`;
-
   if (!els.exportModal.hidden) renderSocialPreview();
 }
 
@@ -1006,31 +1097,13 @@ async function runExport() {
     const { w: ow, h: oh, preset } = getExportDimensions();
     const isOriginal = preset.id === 'original';
 
-    const framedCanvas = isOriginal
-      ? composeSocialCanvas(state.sourceCanvas, ow, oh, { fit: 'cover', zoom: 1, panX: 0, panY: 0 })
-      : composeSocialCanvas(state.sourceCanvas, ow, oh, {
-          fit: state.socialFit,
-          zoom: state.socialZoom,
-          panX: state.socialPanX,
-          panY: state.socialPanY,
-          bgColor: state.socialBg,
-        });
-
-    const ctx = framedCanvas.getContext('2d');
-    const fullImgData = ctx.getImageData(0, 0, ow, oh);
-
-    // Run full-res HDR pipeline on the exact framed image
-    const fullResult = processImageToHDR(fullImgData, state.params, { cieSampleLimit: 100 });
-
-    let blob;
-    let ext;
     const slug = state.sourceName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'image';
     const socialTag = isOriginal ? '' : `-${preset.id}-${ow}x${oh}`;
 
-    blob = await encodeImage(fullResult, state.exportFormat);
-    ext = { ultrahdr: 'ultrahdr.jpg', png16: `hdr-${state.pngTransfer}.png`, exr: 'exr', radiance: 'hdr' }[state.exportFormat];
+    const ext = { ultrahdr: 'ultrahdr.jpg', png16: `hdr-${state.pngTransfer}.png`, exr: 'exr', radiance: 'hdr' }[state.exportFormat];
 
     const filename = `${slug}${socialTag}-${state.params.targetGamut}.${ext}`;
+    const { blob } = await getExportFile();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
