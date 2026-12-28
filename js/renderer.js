@@ -146,7 +146,9 @@ export function renderViewToCanvas(canvas, result, viewMode, options = {}) {
       out[o4 + 3] = 255;
     }
   } else if (viewMode === 'gainmap') {
-    const gm = computeGainMap(result, 4.0);
+    // Raise the 4-stop view cap only when headroom needs it (4000/203 nits is 4.3 stops)
+    const stops = Math.log2(result.peakNits / result.paperWhiteNits);
+    const gm = computeGainMap(result, Math.min(4.5, Math.max(4.0, stops)));
     out.set(gm.rgba);
   } else {
     // 'hdr' preview: render in Display P3 when supported, with smooth highlight proofing

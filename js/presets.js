@@ -2,6 +2,12 @@
  * Curated sRGB -> Wide-Gamut HDR conversion presets.
  */
 
+/** Highest peak luminance the app supports: slider ceiling and the Peak presets. */
+export const MAX_PEAK_NITS = 4000;
+
+/** Preset applied on page load and by Reset. */
+export const DEFAULT_PRESET_ID = 'vivid';
+
 export const PRESETS = [
   {
     id: 'natural',
@@ -121,6 +127,46 @@ export const PRESETS = [
       vibrance: 0.15,
       highlightDesat: 0.18,
       skinProtect: 0.90,
+    },
+  },
+  {
+    id: 'peak-specular',
+    name: 'Peak Specular',
+    desc: '4,000-nit glints, calm midtones',
+    params: {
+      mode: 'specular',
+      targetGamut: 'p3',
+      paperWhiteNits: 203,
+      peakNits: MAX_PEAK_NITS,
+      threshold: 0.58,
+      lift: 1.10,
+      knee: 0.30,
+      localPop: 0.50,
+      shadowProtect: 0.16,
+      gamutExpansion: 0.40,
+      vibrance: 0.20,
+      highlightDesat: 0.20,
+      skinProtect: 0.90,
+    },
+  },
+  {
+    id: 'peak-brilliance',
+    name: 'Peak Brilliance',
+    desc: '4,000-nit highlights, bold Rec.2020',
+    params: {
+      mode: 'reinhard',
+      targetGamut: 'rec2020',
+      paperWhiteNits: 203,
+      peakNits: MAX_PEAK_NITS,
+      threshold: 0.40,
+      lift: 1.00,
+      knee: 0.50,
+      localPop: 0.46,
+      shadowProtect: 0.24,
+      gamutExpansion: 0.94,
+      vibrance: 0.54,
+      highlightDesat: 0.04,
+      skinProtect: 0.76,
     },
   },
 ];

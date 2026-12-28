@@ -3,7 +3,7 @@
  */
 
 import { DEFAULT_PARAMS, processImageToHDR } from './color-science.js';
-import { PRESETS } from './presets.js';
+import { PRESETS, DEFAULT_PRESET_ID, MAX_PEAK_NITS } from './presets.js';
 import { SAMPLE_SCENES, generateSampleImage } from './samples.js';
 import { drawHistogram, drawCIEScope } from './scopes.js';
 import { detectDisplayCapabilities, renderViewToCanvas, inspectPixel } from './renderer.js';
@@ -25,7 +25,7 @@ import {
 // ---------------------------------------------------------------------------
 
 const ITMO_SLIDERS = [
-  { key: 'peakNits', label: 'Peak Luminance', min: 400, max: 4000, step: 50, fmt: (v) => `${Math.round(v)} nits` },
+  { key: 'peakNits', label: 'Peak Luminance', min: 400, max: MAX_PEAK_NITS, step: 50, fmt: (v) => `${Math.round(v)} nits` },
   { key: 'paperWhiteNits', label: 'Paper White (SDR Ref)', min: 100, max: 300, step: 5, fmt: (v) => `${Math.round(v)} nits` },
   { key: 'threshold', label: 'Highlight Threshold', min: 0.15, max: 0.85, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'lift', label: 'HDR Lift Strength', min: 0.1, max: 1.4, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -45,8 +45,11 @@ const GAMUT_SLIDERS = [
 // App State
 // ---------------------------------------------------------------------------
 
+const DEFAULT_PRESET = PRESETS.find((p) => p.id === DEFAULT_PRESET_ID);
+const defaultParams = () => ({ ...DEFAULT_PARAMS, ...DEFAULT_PRESET.params, presetId: DEFAULT_PRESET.id });
+
 const state = {
-  params: { ...DEFAULT_PARAMS },
+  params: defaultParams(),
   caps: detectDisplayCapabilities(),
   sourceName: 'Neon Alley',
   sourceCanvas: null,       // Full-resolution source image
@@ -496,10 +499,10 @@ function bindEvents() {
 
   // Reset
   els.btnReset.addEventListener('click', () => {
-    state.params = { ...DEFAULT_PARAMS };
+    state.params = defaultParams();
     syncControlsFromParams();
     scheduleProcess();
-    showToast('Settings reset to Natural Photo preset.');
+    showToast(`Settings reset to ${DEFAULT_PRESET.name} preset.`);
   });
 
   // View mode tabs
