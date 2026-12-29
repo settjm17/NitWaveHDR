@@ -74,6 +74,7 @@ const state = {
   socialPanX: 0,
   socialPanY: 0,
   socialBg: '#090a0d',
+  showGuides: false,        // safe-zone overlays hide pixels, so they are opt-in
 };
 
 const MAX_PREVIEW_DIM = 1200;
@@ -145,6 +146,7 @@ const els = {
   safeZoneAvatar: $('safeZoneAvatar'),
   safeZoneStory: $('safeZoneStory'),
   previewDragHint: $('previewDragHint'),
+  btnGuides: $('btnGuides'),
   framingBar: $('framingBar'),
   fitModeSeg: $('fitModeSeg'),
   bgSwatches: $('bgSwatches'),
@@ -753,6 +755,11 @@ function bindEvents() {
     renderSocialPreview();
   });
 
+  els.btnGuides.addEventListener('click', () => {
+    state.showGuides = !state.showGuides;
+    renderSocialPreview();
+  });
+
   els.btnResetCrop.addEventListener('click', () => {
     state.socialZoom = 1.0;
     state.socialPanX = 0;
@@ -959,6 +966,7 @@ function clearExactPreview() {
   clearTimeout(exactTimer);
   exactEl?.remove();
   exactEl = null;
+  els.socialPreviewCanvas.style.opacity = '';
 }
 
 function queueExactPreview() {
@@ -974,9 +982,11 @@ function queueExactPreview() {
         if (token !== exactToken) return;
       }
       exactEl = proof || exactImg;
-      exactEl.style.width = `${els.socialPreviewCanvas.offsetWidth}px`;
-      exactEl.style.height = `${els.socialPreviewCanvas.offsetHeight}px`;
+      // Styled here so a cached stylesheet can never leave the two images side by side
+      const { offsetWidth: cw, offsetHeight: ch } = els.socialPreviewCanvas;
+      exactEl.style.cssText = `position:absolute;pointer-events:none;dynamic-range-limit:no-limit;width:${cw}px;height:${ch}px`;
       els.socialPreviewCanvas.after(exactEl);
+      els.socialPreviewCanvas.style.opacity = '0'; // only the real output shows; canvas still takes drags
       const size = `${(blob.size / (1024 * 1024)).toFixed(2)} MB`;
       renderExportSummary(stats, proof ? `SDR proof (browsers can't show this format) · ${size}` : `actual file · ${size}`);
     } catch (err) {
@@ -1015,11 +1025,15 @@ function renderSocialPreview() {
   // Quick proof, same order as export: frame the source first, then run the HDR pipeline
   const framed = frameForExport(pw, ph, preset);
   const result = processImageToHDR(framed.getContext('2d').getImageData(0, 0, pw, ph), state.params, { cieSampleLimit: 100 });
-  renderViewToCanvas(els.socialPreviewCanvas, result, 'hdr', { useP3: state.caps.canvasP3 && state.exportFormat !== 'radiance' });
+  renderViewToCanvas(els.socialPreviewCanvas, result, 'hdr', { useP3: state.caps.canvasP3 });
 
   // Position safe-zone guides accurately over the rendered canvas
-  els.safeZoneAvatar.hidden = preset.kind !== 'avatar';
-  els.safeZoneStory.hidden = preset.kind !== 'story';
+  const hasGuides = preset.kind === 'avatar' || preset.kind === 'story';
+  els.safeZoneAvatar.hidden = !state.showGuides || preset.kind !== 'avatar';
+  els.safeZoneStory.hidden = !state.showGuides || preset.kind !== 'story';
+  els.btnGuides.hidden = !hasGuides;
+  els.btnGuides.textContent = state.showGuides ? 'Hide guides' : 'Show guides';
+  els.btnGuides.setAttribute('aria-pressed', String(state.showGuides));
   els.previewDragHint.hidden = isOriginal;
   els.socialPreviewStage.classList.toggle('is-draggable', !isOriginal);
 
