@@ -91,7 +91,7 @@
   </script>
 
   <link rel="stylesheet" href="styles/app.css" />
-  <link rel="stylesheet" href="styles/console.css" />
+  <link rel="stylesheet" href="styles/console.css?v=3" />
 </head>
 <body>
   <div class="app">
@@ -516,7 +516,6 @@
               <div class="sz-top">UI Safe Zone</div>
               <div class="sz-bottom">Caption / Controls</div>
             </div>
-            <span class="preview-drag-hint" id="previewDragHint" hidden>Drag to reposition</span>
           </div>
 
           <div class="framing-bar" id="framingBar">
@@ -535,6 +534,8 @@
               <input type="range" id="socialZoom" min="1.0" max="3.0" step="0.05" value="1.0" />
               <span class="mono-val" id="socialZoomVal">1.0×</span>
               <button class="hud-btn" id="btnResetCrop" title="Reset crop framing">Reset</button>
+              <button type="button" class="hud-btn" id="btnGuides" aria-pressed="false" hidden>Show guides</button>
+              <span class="preview-drag-hint" id="previewDragHint" hidden style="position:static">Drag to reposition</span>
             </div>
           </div>
 
@@ -641,7 +642,7 @@
   <!-- Toast notification -->
   <div class="toast" id="toast" hidden></div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=3"></script>
 
   <!-- Playful, zero-interference motion & micro-interaction layer -->
   <script>
